@@ -4,9 +4,9 @@ This directory contains a host-side `post-create` hook and helper scripts for ma
 
 ## Files
 
-- `post-create` — dv creation hook entrypoint. Installs the proxy and MCP configs before the Hub service.
+- `post-create` — dv creation hook entrypoint. Syncs term-llm configuration before installing the Hub service.
 - `post-remove` — dv removal hook entrypoint. Deregisters the removed container from the hub.
-- `sync-term-llm-config` — installs a private `/home/discourse/.config/term-llm/config.yaml` with the credential proxy root, scoped client token, and container name as `proxy.tag`. It also copies the hook directory's `mcp.json` into the same config directory. It does not copy host term-llm settings or provider logins.
+- `sync-term-llm-config` — installs a private `/home/discourse/.config/term-llm/config.yaml` with the credential proxy root, scoped client token, and container name as `proxy.tag`. It also copies the hook directory's `mcp.json` and, if present, the host's `~/.config/term-llm/AGENTS.md` into the same config directory. It does not copy host term-llm settings or provider logins.
 - `install-term-llm-hub-service` — copies a hub-capable `term-llm` binary into the container and installs an in-container runit service at `/etc/service/term-llm-hub/run`.
 - `hub-registration-token` — resolves the Hub registration token from env or `op-cache`.
 - `discourse-developer/` — the term-llm agent definition copied into each container.

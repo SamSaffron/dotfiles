@@ -51,3 +51,8 @@ proxy:
   tag: '$container'
 CONFIG
 install_config mcp.json < "$mcp_config"
+
+host_agents="$HOME/.config/term-llm/AGENTS.md"
+if [[ -f "$host_agents" ]]; then
+  install_config AGENTS.md < "$host_agents"
+fi
