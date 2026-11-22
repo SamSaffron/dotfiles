@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Copy host term-llm configuration into a dv container.
-#
-# Copies the useful/key-bearing portions of ~/.config/term-llm while avoiding
-# bulky or machine-specific runtime state. The destination is owned by the
-# discourse user so term-llm can read it when the hub service starts.
-
+# Install the dv-specific term-llm config, without copying host provider auth.
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,42 +7,47 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/hook-env"
 
 container="${1:-}"
-host_config_dir="${TERM_LLM_CONFIG_DIR:-$HOME/.config/term-llm}"
-container_config_dir="${TERM_LLM_CONTAINER_CONFIG_DIR:-/home/discourse/.config/term-llm}"
-
-if [[ -z "$container" ]]; then
-  echo "usage: $0 <container>" >&2
+if [[ ! $container =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$ ]]; then
+  echo "usage: $0 <container> (name must be a valid proxy tag, max 64 characters)" >&2
   exit 64
 fi
 
-if [[ ! -d "$host_config_dir" ]]; then
-  echo "sync-term-llm-config: host config directory not found: $host_config_dir" >&2
-  exit 66
+proxy_url="${TERM_LLM_PROXY_URL:-}"
+proxy_token="${TERM_LLM_PROXY_TOKEN:-}"
+if [[ -z $proxy_url || $proxy_url == *[$'\r\n']* ]]; then
+  echo 'sync-term-llm-config: set TERM_LLM_PROXY_URL to the proxy root in .env' >&2
+  exit 64
+fi
+if [[ ! $proxy_token =~ ^sk-tlp-[a-f0-9]{64}$ ]]; then
+  echo 'sync-term-llm-config: set TERM_LLM_PROXY_TOKEN to an untagged proxy client token in .env' >&2
+  exit 64
 fi
 
-if ! docker inspect "$container" >/dev/null 2>&1; then
-  echo "sync-term-llm-config: container not found: $container" >&2
-  exit 69
+mcp_config="$script_dir/mcp.json"
+if [[ ! -r "$mcp_config" ]]; then
+  echo "sync-term-llm-config: cannot read $mcp_config" >&2
+  exit 1
 fi
 
-hook_log "sync-term-llm-config: copying $host_config_dir -> $container:$container_config_dir"
+install_config() {
+  docker exec --user discourse -i "$container" bash -c '
+    set -euo pipefail
+    umask 077
+    dir=/home/discourse/.config/term-llm
+    mkdir -p "$dir"
+    tmp=$(mktemp "$dir/.$1.XXXXXXXX")
+    trap '\''rm -f -- "$tmp"'\'' EXIT
+    cat > "$tmp"
+    mv -fT -- "$tmp" "$dir/$1"
+  ' bash "$1"
+}
 
-docker exec --user root "$container" mkdir -p "$container_config_dir"
-
-# Keep this broad enough to include auth/config/provider files, but avoid large
-# transient state that should not be cloned into every dv container.
-tar \
-  --exclude='./projects' \
-  --exclude='./containers' \
-  --exclude='./images' \
-  --exclude='./mcp-tools-cache.json' \
-  --exclude='./model_history.json' \
-  --exclude='./debug.log' \
-  -C "$host_config_dir" \
-  -cf - . \
-  | docker exec --user root -i "$container" tar -C "$container_config_dir" -xf -
-
-docker exec --user root "$container" bash -lc \
-  "chown -R discourse:discourse '$container_config_dir' && chmod -R go-rwx '$container_config_dir' || true"
-
-hook_log 'sync-term-llm-config: done'
+hook_log "sync-term-llm-config: installing proxy and MCP config for $container"
+# Escape single quotes for YAML. Pass the rendered config via stdin, not argv.
+install_config config.yaml <<CONFIG
+proxy:
+  url: '${proxy_url//\'/\'\'}'
+  token: '$proxy_token'
+  tag: '$container'
+CONFIG
+install_config mcp.json < "$mcp_config"

@@ -4,11 +4,9 @@ This directory contains a host-side `post-create` hook and helper scripts for ma
 
 ## Files
 
-- `post-create` — dv creation hook entrypoint. Resolves `DV_CONTAINER_NAME`, syncs config/provider auth, installs service.
+- `post-create` — dv creation hook entrypoint. Installs the proxy and MCP configs before the Hub service.
 - `post-remove` — dv removal hook entrypoint. Deregisters the removed container from the hub.
-- `sync-term-llm-config` — copies `~/.config/term-llm` into the container as `/home/discourse/.config/term-llm`, excluding bulky runtime state like projects/containers/images.
-- `sync-grok-auth` — copies `~/.grok/auth.json` into the container as `/home/discourse/.grok/auth.json` with `discourse` ownership and private permissions.
-- `sync-agy-auth` — copies agy's OAuth token into the container with `discourse` ownership and private permissions.
+- `sync-term-llm-config` — installs a private `/home/discourse/.config/term-llm/config.yaml` with the credential proxy root, scoped client token, and container name as `proxy.tag`. It also copies the hook directory's `mcp.json` into the same config directory. It does not copy host term-llm settings or provider logins.
 - `install-term-llm-hub-service` — copies a hub-capable `term-llm` binary into the container and installs an in-container runit service at `/etc/service/term-llm-hub/run`.
 - `hub-registration-token` — resolves the Hub registration token from env or `op-cache`.
 - `discourse-developer/` — the term-llm agent definition copied into each container.
@@ -30,7 +28,9 @@ cp .env.example .env
 $EDITOR .env
 ```
 
-`.env` is ignored by git.
+`.env` is ignored by git. Set `TERM_LLM_PROXY_URL` to the credential proxy root (HTTPS or `srv://`) and `TERM_LLM_PROXY_TOKEN` to an untagged, scoped `sk-tlp-` client token. The hook uses the proxy's advertised providers and defaults; grant the token the routes you want to use. Keep `.env` private (`chmod 600 .env`).
+
+The new config replaces `config.yaml` but does not delete old auth files from existing containers. Recreate containers provisioned by the old hook if you need to remove those copies.
 
 ## Debug output
 
@@ -45,6 +45,8 @@ export TERM_LLM_HOOK_DEBUG=1
 `DV_VERBOSE=1` also enables hook debug logging.
 
 ## dv config
+
+In this setup, remove the `copyRules` entries for `~/.config/term-llm/config.yaml`, `~/.config/term-llm/*.json`, `~/.config/term-llm/agents`, and `~/.config/term-llm/skills` from your local dv config (`dv config edit`). Otherwise `dv ra tl` can overwrite the hook's config and copy host provider state. Leave the other copy rules alone; no change to dv defaults is needed.
 
 `~/.config/dv/config.json` should have both hooks:
 

@@ -1,0 +1,15 @@
+{
+  "servers": {
+    "chromium-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest",
+        "--headless=true",
+        "--executable-path=/usr/bin/chromium",
+        "--chrome-arg=--no-sandbox",
+        "--chrome-arg=--disable-dev-shm-usage"
+      ]
+    }
+  }
+}
