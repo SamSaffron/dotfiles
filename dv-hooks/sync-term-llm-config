@@ -49,6 +49,13 @@ proxy:
   url: '${proxy_url//\'/\'\'}'
   token: '$proxy_token'
   tag: '$container'
+default_provider: chatgpt
+providers:
+  chatgpt:
+    model: gpt-6.2-sol-medium
+    models:
+      - id: gpt-6.2-astra
+        context_window: 250000
 CONFIG
 install_config mcp.json < "$mcp_config"
 

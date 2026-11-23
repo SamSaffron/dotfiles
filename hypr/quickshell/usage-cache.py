@@ -17,11 +17,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-PROVIDERS = ("chatgpt", "claude-bin", "opencode-go", "cursor-bin", "grok", "agy-bin")
+PROVIDERS = ("chatgpt", "claude-bin", "opencode-go", "grok", "agy-bin")
 CACHE_TTL_SECONDS = 3600
 
 
@@ -57,13 +57,6 @@ def fetch(provider: str) -> dict[str, Any]:
         timeout=60,
     )
     return json.loads(result.stdout)
-
-
-def iso_from_millis(value: Any) -> str | None:
-    try:
-        return datetime.fromtimestamp(int(value) / 1000, timezone.utc).isoformat()
-    except (TypeError, ValueError, OSError):
-        return None
 
 
 def limit(
@@ -216,25 +209,6 @@ def normalize_opencode(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def normalize_cursor(raw: dict[str, Any]) -> dict[str, Any]:
-    usage = raw.get("planUsage") or {}
-    reset = iso_from_millis(raw.get("billingCycleEnd"))
-    start = iso_from_millis(raw.get("billingCycleStart"))
-    limits = [
-        limit("Total usage", usage.get("totalPercentUsed"), reset, "billing cycle", starts_at=start),
-        limit("API models", usage.get("apiPercentUsed"), reset, "included API usage", starts_at=start),
-        limit("Auto models", usage.get("autoPercentUsed"), reset, "included auto usage", starts_at=start),
-    ]
-    return {
-        "id": "cursor-bin",
-        "name": "Cursor",
-        "icon": "󰇀",
-        "source": "cursor-bin",
-        "plan": "Subscription",
-        "limits": limits,
-    }
-
-
 def normalize_grok(raw: dict[str, Any]) -> dict[str, Any]:
     limits = []
     for item in raw.get("limits", []):
@@ -293,7 +267,6 @@ NORMALIZERS = {
     "chatgpt": normalize_chatgpt,
     "claude-bin": normalize_claude,
     "opencode-go": normalize_opencode,
-    "cursor-bin": normalize_cursor,
     "grok": normalize_grok,
     "agy-bin": normalize_agy,
 }
@@ -359,7 +332,7 @@ def main() -> int:
         try:
             cached_ids = {item.get("id") for item in cached.get("providers", [])}
             age = datetime.now().astimezone() - datetime.fromisoformat(cached["updated_at"])
-            if age.total_seconds() < CACHE_TTL_SECONDS and set(PROVIDERS) <= cached_ids:
+            if age.total_seconds() < CACHE_TTL_SECONDS and set(PROVIDERS) == cached_ids:
                 json.dump(cached, sys.stdout)
                 return 0
         except (KeyError, TypeError, ValueError):

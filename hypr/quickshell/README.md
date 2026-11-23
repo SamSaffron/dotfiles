@@ -6,7 +6,7 @@ the current bar; the difference is the integrated motion and interaction:
 
 - animated Hyprland workspaces and active-window title
 - system metrics, update count, Sydney weather, PipeWire volume, and tray
-- cached ChatGPT, Claude, OpenCode Go, and Cursor subscription usage
+- cached ChatGPT, Claude, OpenCode Go, Grok, and Gemini subscription usage
 - searchable application launcher (`Super+D`)
 - searchable live window overview with workspace filtering (`Super+W`)
 - control center with controls, notification history, native MPRIS media, and metrics (`Super+C`)

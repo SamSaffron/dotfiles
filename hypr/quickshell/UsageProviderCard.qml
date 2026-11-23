@@ -7,14 +7,11 @@ Rectangle {
     id: root
 
     required property var provider
-    readonly property bool hasBrandIcon: provider.id === "cursor-bin"
-        || provider.id === "chatgpt"
+    readonly property bool hasBrandIcon: provider.id === "chatgpt"
         || provider.id === "claude-bin"
         || provider.id === "opencode-go"
 
     function brandIconPath() {
-        if (provider.id === "cursor-bin")
-            return "file://" + Quickshell.shellPath("assets/cursor.svg")
         if (provider.id === "chatgpt")
             return "file://" + Quickshell.shellPath("assets/codex.svg")
         if (provider.id === "claude-bin")
